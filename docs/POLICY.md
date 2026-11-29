@@ -75,5 +75,19 @@ When a call returns `ask`, the response carries an `approval_id`.
 | `GET /metrics` | admin token (or `AEGIS_METRICS_PUBLIC=1`) | Prometheus metrics |
 | `GET /healthz` | none | Liveness |
 
-Environment: `AEGIS_ADMIN_TOKEN`, `AEGIS_METRICS_PUBLIC`, `AEGIS_AUDIT_FSYNC` (set `0` to skip
+Environment: `AEGIS_REDIS_URL` (same as `--redis-url`), `AEGIS_ADMIN_TOKEN`, `AEGIS_METRICS_PUBLIC`, `AEGIS_AUDIT_FSYNC` (set `0` to skip
 fsync per record: faster, but the last records can be lost on power failure).
+
+## Running more than one replica
+
+By default rate limits and approvals live in the process, so run a single replica. To scale out,
+point every replica at one Redis (`aegis serve --redis-url redis://host:6379/0`, or
+`AEGIS_REDIS_URL`; the `aegis[redis]` extra installs the client):
+
+- Rate limits are one shared budget per agent, enforced atomically in Redis.
+- Approvals can be created on one replica and resolved on another, exactly once.
+- If Redis is unreachable at startup the gateway refuses to start; if it fails later, calls are
+  denied (fail closed).
+- **Audit logs stay per replica.** Use `--gateway-audit /data/audit-{hostname}.jsonl` so replicas
+  never interleave one chain, and verify each file with `aegis verify-log`.
+- **Policy reloads are per replica.** Call `/v1/admin/reload` on each one, or roll the pods.

@@ -138,8 +138,8 @@ curl -s localhost:8080/v1/decide -H "Authorization: Bearer $KEY" -H 'content-typ
 - **Metrics:** Prometheus text at `/metrics` (decisions by effect and rule, latency histogram).
 
 Limitations: in `/v1/decide` mode the agent runtime must honor the decision; use the MCP proxy
-below to enforce it in the data path. Risk scoring is heuristic and can be evaded. Rate limits and policy
-live in one process, so run a single replica until a shared store is added.
+below to enforce it in the data path. Risk scoring is heuristic and can be evaded. Rate limits and approvals
+are per process unless you pass `--redis-url` (see below).
 
 ## MCP proxy
 
@@ -169,3 +169,10 @@ On the development container, a decision took a median of 0.03 ms (p99 0.07 ms) 
 - [Policy reference](docs/POLICY.md) and [threat model](docs/THREAT_MODEL.md)
 - `deploy/docker-compose.yml` for local use; `deploy/helm/aegis` for Kubernetes (single replica)
 - Set `runtime` to `runsc` in the sandbox policy JSON to run sandboxed code under gVisor.
+
+## Scaling out
+
+Pass `--redis-url redis://host:6379/0` (or set `AEGIS_REDIS_URL`) to `aegis serve` or
+`aegis mcp-http-proxy` and replicas share one rate-limit budget and one approval queue. Audit logs
+remain per replica (`--gateway-audit audit-{hostname}.jsonl`). Install the client with
+`pip install "aegis-execution-sandbox[redis]"`.

@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 from aegis.gateway.models import ToolCall
 
@@ -30,6 +31,13 @@ class Approval:
             "args": self.call.args,
             "resolved_by": self.resolved_by,
         }
+
+
+class ApprovalBackend(Protocol):
+    def create(self, call: ToolCall) -> Approval | None: ...
+    def get(self, approval_id: str) -> Approval | None: ...
+    def pending(self) -> list[Approval]: ...
+    def resolve(self, approval_id: str, approve: bool, by: str) -> Approval | None: ...
 
 
 class ApprovalStore:

@@ -18,14 +18,17 @@ spec:
       storage: {{ .Values.persistence.size }}
 ---
 {{- end }}
+{{- if and (gt (int .Values.replicas) 1) (not .Values.redis.urlSecret) }}
+{{- fail "replicas > 1 requires redis.urlSecret (shared rate limits and approvals)" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Release.Name }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicas }}
   strategy:
-    type: Recreate
+    type: {{ if .Values.redis.urlSecret }}RollingUpdate{{ else }}Recreate{{ end }}
   selector:
     matchLabels:
       app: {{ .Release.Name }}
@@ -51,6 +54,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.adminTokenSecret }}
                   key: admin-token
+            {{- if .Values.redis.urlSecret }}
+            - name: AEGIS_REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redis.urlSecret }}
+                  key: redis-url
+            {{- end }}
           ports:
             - containerPort: 8080
           readinessProbe:

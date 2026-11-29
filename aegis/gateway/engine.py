@@ -9,12 +9,12 @@ import time
 
 from aegis.analyzer import ScriptAnalyzer
 from aegis.gateway import risk
-from aegis.gateway.approvals import Approval, ApprovalStore
+from aegis.gateway.approvals import Approval, ApprovalBackend
 from aegis.gateway.audit import AuditLog
 from aegis.gateway.metrics import Metrics
 from aegis.gateway.models import Decision, Effect, ToolCall
 from aegis.gateway.policy import Policy
-from aegis.gateway.ratelimit import TokenBucket
+from aegis.gateway.ratelimit import RateLimiter, TokenBucket
 
 log = logging.getLogger("aegis")
 
@@ -24,8 +24,8 @@ class Aegis:
         self,
         policy: Policy,
         audit: AuditLog,
-        limiter: TokenBucket | None = None,
-        approvals: ApprovalStore | None = None,
+        limiter: RateLimiter | None = None,
+        approvals: ApprovalBackend | None = None,
         metrics: Metrics | None = None,
     ) -> None:
         self._policy = policy

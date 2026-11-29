@@ -13,5 +13,5 @@ going through Aegis. Risk scoring is heuristic and can be evaded by obfuscation,
 path and host allowlists. The audit log is tamper-evident, not tamper-proof: anyone who can
 rewrite the whole file can re-chain it, so copy the newest hash to an external append-only store.
 See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for the full list of threats, mitigations and
-residual risks. Run a single gateway replica until rate limits and approvals use a shared store.
+residual risks. Run more than one replica only with a shared Redis store, and protect Redis like the gateway itself.
 Report vulnerabilities privately to the maintainer.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import socket
 import threading
 import time
 from pathlib import Path
@@ -30,7 +31,8 @@ def args_digest(args: dict[str, Any]) -> str:
 
 class AuditLog:
     def __init__(self, path: str | Path, fsync: bool = True) -> None:
-        self.path = Path(path)
+        # `{hostname}` lets each replica write its own chain (a shared file would interleave).
+        self.path = Path(str(path).replace("{hostname}", socket.gethostname()))
         self._fsync = fsync
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()

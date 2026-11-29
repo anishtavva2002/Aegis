@@ -3,6 +3,11 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from typing import Protocol
+
+
+class RateLimiter(Protocol):
+    def allow(self, key: str, per_minute: int) -> bool: ...
 
 
 class TokenBucket:

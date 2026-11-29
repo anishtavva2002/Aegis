@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import os
 import secrets
 import sys
 from pathlib import Path
@@ -29,6 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--gateway-audit", required=True)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8080)
+    serve.add_argument("--redis-url", default=None,
+                       help="Share rate limits and approvals across replicas (or AEGIS_REDIS_URL)")
 
     mcp = sub.add_parser("mcp-proxy", help="Guard an MCP server over stdio")
     mcp.add_argument("--gateway-policy", required=True)
@@ -53,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
                       help="Require the agent's key in X-Aegis-Key (needed off loopback)")
     http.add_argument("--approval-timeout", type=float, default=0.0,
                       help="Seconds to wait for an admin to approve 'ask' calls (0 = refuse)")
+    http.add_argument("--redis-url", default=None, help="Share rate limits and approvals via Redis")
     http.add_argument("--block-injection", action="store_true")
     http.add_argument("--no-redact", action="store_true")
     return parser
@@ -128,7 +132,7 @@ def main(argv=None) -> int:
         return run_stdio_proxy(guard, cmd)
 
     if args.command == "mcp-http-proxy":
-        from .gateway import Aegis, ApprovalStore, AuditLog, Policy
+        from .gateway import Aegis, AuditLog, Policy, create_backends
         from .mcp.http_proxy import ProxyConfig, make_server, make_waiting_approver
 
         policy = Policy.load(args.gateway_policy)
@@ -138,7 +142,8 @@ def main(argv=None) -> int:
         if args.listen_host not in {"127.0.0.1", "localhost", "::1"} and not args.require_key:
             print("error: listening beyond loopback requires --require-key", file=sys.stderr)
             return 2
-        engine = Aegis(policy, AuditLog(args.gateway_audit), approvals=ApprovalStore())
+        limiter, approvals = create_backends(args.redis_url or os.environ.get("AEGIS_REDIS_URL"))
+        engine = Aegis(policy, AuditLog(args.gateway_audit), limiter=limiter, approvals=approvals)
         cfg = ProxyConfig(
             engine=engine, agent_id=args.agent_id, upstream=args.upstream,
             approver=make_waiting_approver(engine, args.approval_timeout),
@@ -159,8 +164,8 @@ def main(argv=None) -> int:
 
         from .gateway.app import create_app
 
-        uvicorn.run(create_app(args.gateway_policy, args.gateway_audit),
-                    host=args.host, port=args.port)
+        app = create_app(args.gateway_policy, args.gateway_audit, redis_url=args.redis_url)
+        uvicorn.run(app, host=args.host, port=args.port)
         return 0
     return 2
 

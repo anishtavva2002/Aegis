@@ -11,12 +11,12 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, ValidationError
 
-from aegis.gateway.approvals import ApprovalStore
 from aegis.gateway.audit import AuditLog
 from aegis.gateway.engine import Aegis
 from aegis.gateway.metrics import Metrics
 from aegis.gateway.models import Decision, ToolCall
 from aegis.gateway.policy import Policy
+from aegis.gateway.store import create_backends
 
 log = logging.getLogger("aegis.gateway")
 
@@ -39,16 +39,21 @@ def create_app(
     audit_path: str | Path,
     *,
     approval_ttl: float = 300.0,
+    redis_url: str | None = None,
 ) -> FastAPI:
     policy_path = Path(policy_path)
     metrics = Metrics()
+    limiter, approvals = create_backends(
+        redis_url or os.environ.get("AEGIS_REDIS_URL"), approval_ttl
+    )
     engine = Aegis(
         Policy.load(policy_path),
         AuditLog(audit_path, fsync=os.environ.get("AEGIS_AUDIT_FSYNC", "1") != "0"),
-        approvals=ApprovalStore(ttl=approval_ttl),
+        limiter=limiter,
+        approvals=approvals,
         metrics=metrics,
     )
-    app = FastAPI(title="Aegis", version="1.2.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Aegis", version="1.3.0", docs_url=None, redoc_url=None)
 
     def require_admin(authorization: str | None) -> None:
         admin = os.environ.get("AEGIS_ADMIN_TOKEN", "")

@@ -1,7 +1,11 @@
-# Run ONE replica: rate limits and approvals are in-process (see docs/THREAT_MODEL.md).
+# More than one replica requires a shared Redis (redis.urlSecret); see docs/POLICY.md.
+replicas: 1
+
+redis:
+  urlSecret: ""   # name of a Secret with key `redis-url`; empty = in-process state
 image:
   repository: ghcr.io/anishtavva2002/aegis
-  tag: "1.2.0"
+  tag: "1.3.0"
   pullPolicy: IfNotPresent
 
 # Name of an existing Secret holding the admin token under key `admin-token`.

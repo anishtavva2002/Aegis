@@ -41,7 +41,7 @@ credentials, or hammering a tool.
 | 4 | Dangerous commands, SSRF to cloud metadata, leaked keys in arguments | Heuristic risk score: deny at or above 80, ask at or above 50 | **Heuristic.** Obfuscation (`r""m -rf`, base64, split strings) can evade it. Do not rely on it alone; allowlist the tool's arguments instead |
 | 5 | Prompt injection in tool output | Optional output blocking (`--block-injection`); secrets are redacted | Pattern-based; novel phrasings are missed |
 | 6 | Secrets returned by a tool reach the model | Output redaction (AWS keys, GitHub tokens, bearer tokens, private keys, `password=`-style values) | Only known shapes are caught |
-| 7 | Request flooding | Per-agent token bucket; arguments over 256 KB are rejected | In-memory per process; a multi-replica deployment multiplies the limit |
+| 7 | Request flooding | Per-agent token bucket; arguments over 256 KB are rejected | In-memory by default (per process). With Redis (`--redis-url`) the limit is shared across replicas; if Redis is down, calls are denied |
 | 8 | Forged or stolen agent key | Constant-time comparison of key hashes; failures are audited and counted | No key expiry or rotation tooling yet |
 | 9 | Unauthorised approval of a risky call | Admin-token-protected endpoint; approvals are single-use, expire after 5 minutes, are audited with the approver name, and a failed audit write leaves the approval pending | One shared admin token, no per-approver identity |
 | 10 | Tampering with the audit log | Each record hashes its predecessor with a sequence number; `aegis verify-log` detects edits, deletions and reordering; the gateway refuses to append to a tampered log | **Whoever can rewrite the whole file can re-chain it.** Ship the latest hash to an external, append-only store to close this gap |
@@ -53,7 +53,7 @@ credentials, or hammering a tool.
 ## Operating guidance
 
 1. Keep the policy file and audit directory writable only by the gateway user.
-2. Run one gateway replica until rate limits and approvals move to a shared store.
+2. Run several replicas only with `--redis-url`, so rate limits and approvals are shared. Each replica keeps its own audit chain (use `{hostname}` in the audit path) and reloads its own policy. Protect Redis like the gateway itself: anyone who can write to it can approve calls.
 3. Set `AEGIS_ADMIN_TOKEN` from a secret store; never put it in the policy or image.
 4. Periodically copy the newest audit hash somewhere the gateway cannot write.
 5. Prefer narrow allowlists (paths, hosts) over relying on risk scoring.

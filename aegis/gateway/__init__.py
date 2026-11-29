@@ -6,6 +6,7 @@ from aegis.gateway.engine import Aegis
 from aegis.gateway.metrics import Metrics
 from aegis.gateway.models import Decision, Effect, ToolCall
 from aegis.gateway.policy import Policy
+from aegis.gateway.store import create_backends
 
 __all__ = [
     "Aegis",
@@ -16,5 +17,6 @@ __all__ = [
     "Metrics",
     "Policy",
     "ToolCall",
+    "create_backends",
     "verify_log",
 ]

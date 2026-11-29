@@ -261,7 +261,11 @@ def test_bad_requests(upstream, make_proxy) -> None:  # type: ignore[no-untyped-
     assert post(port, None, raw=b"")[0] == 400
     assert post(port, [])[0] == 400
     big = json.dumps({"a": "x" * ((1 << 20) + 10)}).encode()
-    assert post(port, None, raw=big)[0] == 413
+    try:
+        status = post(port, None, raw=big)[0]
+    except (BrokenPipeError, ConnectionResetError):
+        status = 413  # refused and closed before the client finished sending the oversized body
+    assert status == 413
     assert upstream.seen == []
 
 
