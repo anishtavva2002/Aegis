@@ -41,6 +41,20 @@ def build_parser() -> argparse.ArgumentParser:
     mcp.add_argument("--no-redact", action="store_true", help="Do not redact secrets in output")
     mcp.add_argument("server_cmd", nargs=argparse.REMAINDER,
                      help="-- followed by the MCP server command")
+
+    http = sub.add_parser("mcp-http-proxy", help="Guard a remote (streamable HTTP) MCP server")
+    http.add_argument("--gateway-policy", required=True)
+    http.add_argument("--gateway-audit", required=True)
+    http.add_argument("--agent-id", required=True)
+    http.add_argument("--upstream", required=True, help="URL of the real MCP endpoint")
+    http.add_argument("--listen-host", default="127.0.0.1")
+    http.add_argument("--listen-port", type=int, default=8765)
+    http.add_argument("--require-key", action="store_true",
+                      help="Require the agent's key in X-Aegis-Key (needed off loopback)")
+    http.add_argument("--approval-timeout", type=float, default=0.0,
+                      help="Seconds to wait for an admin to approve 'ask' calls (0 = refuse)")
+    http.add_argument("--block-injection", action="store_true")
+    http.add_argument("--no-redact", action="store_true")
     return parser
 
 
@@ -112,6 +126,33 @@ def main(argv=None) -> int:
             block_injection=args.block_injection,
         )
         return run_stdio_proxy(guard, cmd)
+
+    if args.command == "mcp-http-proxy":
+        from .gateway import Aegis, ApprovalStore, AuditLog, Policy
+        from .mcp.http_proxy import ProxyConfig, make_server, make_waiting_approver
+
+        policy = Policy.load(args.gateway_policy)
+        if args.agent_id not in policy.agents:
+            print(f"error: agent {args.agent_id!r} is not in the policy", file=sys.stderr)
+            return 2
+        if args.listen_host not in {"127.0.0.1", "localhost", "::1"} and not args.require_key:
+            print("error: listening beyond loopback requires --require-key", file=sys.stderr)
+            return 2
+        engine = Aegis(policy, AuditLog(args.gateway_audit), approvals=ApprovalStore())
+        cfg = ProxyConfig(
+            engine=engine, agent_id=args.agent_id, upstream=args.upstream,
+            approver=make_waiting_approver(engine, args.approval_timeout),
+            redact=not args.no_redact, block_injection=args.block_injection,
+            require_key=args.require_key,
+        )
+        server = make_server(cfg, args.listen_host, args.listen_port)
+        print(f"aegis: guarding {args.upstream} on http://{args.listen_host}:{args.listen_port}",
+              file=sys.stderr)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        return 0
 
     if args.command == "serve":
         import uvicorn

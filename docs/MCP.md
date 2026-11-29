@@ -57,7 +57,36 @@ aegis mcp-proxy \
 
 ## Limits
 
-- stdio transport only. HTTP/SSE servers are not covered yet.
 - The `--approve-prompt` flow needs a terminal (`/dev/tty`, or `CON` on Windows). With none
   available it refuses, which is the safe default.
 - Argument constraints are only as good as the policy you write. Allowlist paths and hosts.
+
+## Remote servers (streamable HTTP / SSE)
+
+`aegis mcp-http-proxy` does the same job in front of a remote MCP endpoint. Point your client
+at the proxy's URL instead of the server's:
+
+```bash
+aegis mcp-http-proxy \
+  --gateway-policy policy.yaml --gateway-audit audit.jsonl \
+  --agent-id research-agent \
+  --upstream https://mcp.example.com/mcp \
+  --listen-port 8765
+```
+
+- Both plain JSON and SSE responses are inspected; SSE is filtered event by event, and events
+  that are not valid JSON are dropped rather than relayed.
+- The client's `Authorization`, `Mcp-Session-Id` and `Mcp-Protocol-Version` headers are passed to
+  the upstream, so OAuth-protected servers keep working.
+- It listens on loopback by default. To listen elsewhere you must pass `--require-key`; the agent
+  then sends its key in `X-Aegis-Key` (checked against the policy, never forwarded upstream).
+- **Approvals:** with `--approval-timeout 60`, an `ask` call waits up to 60 seconds for an admin
+  to resolve it, using `AEGIS_ADMIN_TOKEN`:
+  `GET /_aegis/approvals`, `POST /_aegis/approvals/{id}/approve` (or `deny`). The default (0)
+  refuses `ask` calls.
+- It is single agent per process: one `--agent-id`. Run one proxy per agent.
+- Upstream failures return an error (502); an upstream's raw error page is never relayed.
+
+## Limits
+
+- The proxy cannot see traffic that bypasses it; the agent must be configured to use it.

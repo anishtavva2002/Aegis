@@ -127,6 +127,8 @@ class McpGuard:
             return False
         try:
             approved = bool(self.approver(call, decision))
+            if decision.approval_id is not None:
+                return approved  # resolved via the approvals store, which already audited it
             verdict = Decision(
                 effect=Effect.ALLOW if approved else Effect.DENY,
                 reason="approved interactively" if approved else "declined interactively",

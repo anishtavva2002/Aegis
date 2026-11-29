@@ -48,7 +48,7 @@ credentials, or hammering a tool.
 | 11 | Gateway failure leading to an open door | Fail closed: any evaluation error, or an audit write that fails, results in `deny` | Availability: if the gateway is down, protected agents stop |
 | 12 | Bad policy pushed by reload | Reload validates first; an invalid policy keeps the previous one | A valid but wrong policy is applied |
 | 13 | Secrets in the audit log | Only a hash of the arguments is stored | Tool names, agent ids and denial reasons are stored in clear |
-| 14 | Malformed MCP traffic used to smuggle a call | Non-JSON, non-object and malformed `tools/call` messages are rejected, not forwarded; non-JSON from the server is dropped | Only stdio transport is covered today |
+| 14 | Malformed MCP traffic used to smuggle a call | Non-JSON, non-object and malformed `tools/call` messages are rejected, not forwarded; non-JSON from the server is dropped | stdio and streamable HTTP are covered; other transports are not |
 
 ## Operating guidance
 
